@@ -10,6 +10,7 @@ import { resumirPorTipo, filtrarPorTipo, etiquetaTipo } from '@/lib/ingresos';
 import ChipResumen from '@/components/ui/ChipResumen';
 import { useProjectSelection } from '@/contexts/ProjectContext';
 import { useRole } from '@/hooks/useRole';
+import { titularesDelContrato } from '@/lib/copropietarios';
 
 interface Ingreso {
   id: string;
@@ -23,6 +24,7 @@ interface Ingreso {
   contract: {
     id: string | null; contractNumber?: string; codigoLegado: string | null;
     client: { firstName: string; lastName: string } | null;
+    coOwners?: Array<{ firstName: string; lastName: string }>;
     lots: Array<{ lot: { manzana: number; lotNumber: string } }>;
   };
   corte: { id: string; numero: number; fecha: string } | null;
@@ -57,7 +59,7 @@ export default function IngresosPage() {
   const buscados = useMemo(() => {
     const n = normalizeForSearch(q.trim());
     const list = n
-      ? ingresos.filter(i => normalizeForSearch(`${i.contract.client?.firstName ?? ''} ${i.contract.client?.lastName ?? ''}`).includes(n) || normalizeForSearch(i.contract.codigoLegado ?? '').includes(n) || normalizeForSearch(i.paymentNumber).includes(n))
+      ? ingresos.filter(i => normalizeForSearch(titularesDelContrato(i.contract.client, i.contract.coOwners)).includes(n) || normalizeForSearch(i.contract.codigoLegado ?? '').includes(n) || normalizeForSearch(i.paymentNumber).includes(n))
       : ingresos;
     return [...list].sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
   }, [ingresos, q]);
@@ -133,7 +135,7 @@ export default function IngresosPage() {
                       <td className="px-4 py-2.5 whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{formatDateUTC(i.paymentDate, 'short')}</td>
                       <td className="px-4 py-2.5 font-mono text-xs" style={{ color: 'var(--text-secondary)' }}>{i.paymentNumber}</td>
                       <td className="px-4 py-2.5 font-mono text-xs" style={{ color: 'var(--text-primary)' }}>{i.contract.codigoLegado ?? '—'}</td>
-                      <td className="px-4 py-2.5 whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{i.contract.client ? `${i.contract.client.firstName} ${i.contract.client.lastName}` : '—'}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{titularesDelContrato(i.contract.client, i.contract.coOwners) || '—'}</td>
                       <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{i.contract.lots.map(l => `M${l.lot.manzana}-${l.lot.lotNumber}`).join(' ')}</td>
                       <td className="px-4 py-2.5 max-w-[220px] truncate" style={{ color: 'var(--text-secondary)' }}>{i.concept}</td>
                       <td className="px-4 py-2.5 text-xs whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{etiquetaTipo(i.paymentType)}</td>

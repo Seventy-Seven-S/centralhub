@@ -8,7 +8,10 @@ import { esSocio } from '../middlewares/alcanceProyectos';
 interface PagoListado {
   id: string; paymentNumber: string; paymentType: string; paymentMethod: string;
   amount: number; paymentDate: Date; concept: string; status: string;
-  contract?: { codigoLegado: string | null; client: { firstName: string; lastName: string } | null; lots?: unknown } | null;
+  contract?: {
+    codigoLegado: string | null; client: { firstName: string; lastName: string } | null; lots?: unknown;
+    coOwners?: Array<{ firstName: string; lastName: string }>;
+  } | null;
   corte?: unknown;
 }
 
@@ -35,6 +38,7 @@ export function pagoParaSocio(p: PagoListado) {
       codigoLegado: c?.codigoLegado ?? null,
       client: c?.client ? { firstName: c.client.firstName, lastName: c.client.lastName } : null,
       lots: c?.lots ?? [],
+      coOwners: (c?.coOwners ?? []).map(co => ({ firstName: co.firstName, lastName: co.lastName })),
     },
     corte: p.corte ?? null,
   };

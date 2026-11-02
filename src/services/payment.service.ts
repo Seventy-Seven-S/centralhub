@@ -321,6 +321,8 @@ export class PaymentService {
               },
             },
             lots: { select: { lot: { select: { manzana: true, lotNumber: true } } } },
+            // Solo el nombre: la tabla de Ingresos muestra a todos los dueños del lote.
+            coOwners: { select: { firstName: true, lastName: true } },
           },
         },
         corte: { select: { id: true, numero: true, fecha: true } },

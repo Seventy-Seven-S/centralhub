@@ -1,5 +1,6 @@
 'use client';
 
+import { unirNombres } from '@/lib/copropietarios';
 import { use, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -465,6 +466,12 @@ export default function ContratoDetallePage({ params }: { params: Promise<{ id: 
               >
                 {fullName}
               </button>
+              {/* Copropietarios: antes solo salían en el PDF y parecía que no se habían guardado. */}
+              {contrato.coOwners?.length > 0 && (
+                <span className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                  y {unirNombres(contrato.coOwners)}
+                </span>
+              )}
               <span style={{ color: 'var(--border)' }}>·</span>
               <span className="text-sm" style={{ color: 'var(--text-tertiary)' }}>{contrato.project.name}</span>
               <span style={{ color: 'var(--border)' }}>·</span>

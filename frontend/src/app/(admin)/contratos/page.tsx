@@ -1,5 +1,6 @@
 'use client';
 
+import { titularesDelContrato, unirNombres } from '@/lib/copropietarios';
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -123,7 +124,8 @@ export default function ContratosPage() {
 
     let list = contratos.filter(c => {
       const matchSearch = !q ||
-        normalizeForSearch(`${c.client.firstName} ${c.client.lastName}`).includes(q) ||
+        // Busca también por los copropietarios: "Servando" debe encontrar V469.
+        normalizeForSearch(titularesDelContrato(c.client, c.coOwners)).includes(q) ||
         normalizeForSearch(c.codigoLegado ?? '').includes(q) ||
         normalizeForSearch(c.contractNumber).includes(q);
 
@@ -291,6 +293,11 @@ export default function ContratosPage() {
                       <p className="font-medium whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>
                         {c.client.firstName} {c.client.lastName}
                       </p>
+                      {c.coOwners?.length > 0 && (
+                        <p className="text-xs whitespace-nowrap" style={{ color: 'var(--text-tertiary)' }}>
+                          y {unirNombres(c.coOwners)}
+                        </p>
+                      )}
                     </td>
 
                     {/* Lote */}
