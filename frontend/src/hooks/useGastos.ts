@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
+import type { Avance } from '@/lib/compromisos';
 
 // ── Interfaces ────────────────────────────────────────────────────────────────
 
@@ -21,10 +22,36 @@ export interface Expense {
   corteId:     string | null;
   beneficiario: string | null;
   pagoDevolucionId: string | null;
+  compromisoId: string | null;
+  motivoExceso: string | null;
+  compromiso?: { id: string; nombre: string } | null;
   createdAt:   string;
   project:     { id: string; code: string; name: string };
   category:    { id: string; name: string };
   createdBy:   { id: string; firstName: string; lastName: string };
+}
+
+/** Pago con total fijo del proyecto; el avance lo calcula el backend. */
+export interface Compromiso extends Avance {
+  id:           string;
+  projectId:    string;
+  nombre:       string;
+  montoTotal:   number;
+  beneficiario: string | null;
+  notas:        string | null;
+  cerrado:      boolean;
+  abonos:       number;
+}
+
+export interface CompromisoDto {
+  projectId?:    string;
+  nombre?:       string;
+  montoTotal?:   number;
+  beneficiario?: string | null;
+  notas?:        string | null;
+  cerrado?:      boolean;
+  /** Obligatorio si el total nuevo queda por debajo de lo ya pagado. */
+  motivo?:       string | null;
 }
 
 export interface ExpenseSummary {
@@ -58,6 +85,8 @@ export interface CreateExpenseDto {
   categoryId:  string;
   descontarEnCorte?: boolean;
   beneficiario?: string | null;
+  compromisoId?: string | null;
+  motivoExceso?: string | null;
 }
 
 export interface UpdateExpenseDto {
@@ -67,6 +96,8 @@ export interface UpdateExpenseDto {
   categoryId?:  string;
   descontarEnCorte?: boolean;
   beneficiario?: string | null;
+  compromisoId?: string | null;
+  motivoExceso?: string | null;
 }
 
 // ── Fetch functions ───────────────────────────────────────────────────────────
@@ -128,6 +159,15 @@ export function useExpenseSummary(projectId: string) {
   });
 }
 
+export function useCompromisos(projectId: string, enabled = true) {
+  return useQuery<Compromiso[]>({
+    enabled:  enabled && !!projectId,
+    queryKey: ['compromisos', projectId],
+    queryFn:  async () => (await api.get(`/expenses/project/${projectId}/compromisos`)).data.data,
+    staleTime: 30_000,
+  });
+}
+
 // ── Mutation hooks ────────────────────────────────────────────────────────────
 
 export function useCreateCategory() {
@@ -171,6 +211,7 @@ export function useCreateExpense(projectId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses', projectId] });
       qc.invalidateQueries({ queryKey: ['expense-summary', projectId] });
+      qc.invalidateQueries({ queryKey: ['compromisos', projectId] });
     },
   });
 }
@@ -183,6 +224,7 @@ export function useUpdateExpense(projectId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses', projectId] });
       qc.invalidateQueries({ queryKey: ['expense-summary', projectId] });
+      qc.invalidateQueries({ queryKey: ['compromisos', projectId] });
     },
   });
 }
@@ -195,6 +237,7 @@ export function useDeleteExpense(projectId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['expenses', projectId] });
       qc.invalidateQueries({ queryKey: ['expense-summary', projectId] });
+      qc.invalidateQueries({ queryKey: ['compromisos', projectId] });
     },
   });
 }
@@ -207,3 +250,22 @@ export function useBeneficiarios() {
     staleTime: 5 * 60_000,
   });
 }
+
+// ── Compromisos de pago (solo admin) ──────────────────────────────────────────
+
+function useMutacionCompromiso<T>(projectId: string, fn: (v: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['compromisos', projectId] }),
+  });
+}
+
+export const useCrearCompromiso = (projectId: string) =>
+  useMutacionCompromiso(projectId, (dto: CompromisoDto) => api.post('/expenses/compromisos', { ...dto, projectId }));
+
+export const useEditarCompromiso = (projectId: string) =>
+  useMutacionCompromiso(projectId, ({ id, dto }: { id: string; dto: CompromisoDto }) => api.put(`/expenses/compromisos/${id}`, dto));
+
+export const useBorrarCompromiso = (projectId: string) =>
+  useMutacionCompromiso(projectId, (id: string) => api.delete(`/expenses/compromisos/${id}`));

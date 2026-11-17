@@ -8,13 +8,15 @@ import {
   X, ChevronDown, ChevronUp, Tag, Printer,
 } from 'lucide-react';
 import { abrirReciboComision } from '@/components/pdf/ReciboComision';
+import CompromisosPanel from '@/components/gastos/CompromisosPanel';
+import { pesos, rebasa } from '@/lib/compromisos';
 import { useProyectos } from '@/hooks/useProyectos';
 import { useRole } from '@/hooks/useRole';
 import { useProjectSelection } from '@/contexts/ProjectContext';
 import {
   useExpenseCategories, useExpensesByProject,
   useCreateExpense, useUpdateExpense, useDeleteExpense,
-  useCreateCategory, useUpdateCategory, useDeleteCategory, useBeneficiarios,
+  useCreateCategory, useUpdateCategory, useDeleteCategory, useBeneficiarios, useCompromisos,
   Expense, ExpenseCategory, CreateExpenseDto, UpdateExpenseDto,
   ExpenseFilters,
 } from '@/hooks/useGastos';
@@ -87,7 +89,24 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
     date:        expense ? expense.date.slice(0, 10) : todayLocalISO(),
     descontarEnCorte: expense?.descontarEnCorte ?? false,
     beneficiario: expense?.beneficiario ?? '',
+    compromisoId: expense?.compromisoId ?? '',
+    motivoExceso: expense?.motivoExceso ?? '',
   });
+  // Compromisos a los que puede abonar: los abiertos del proyecto del gasto, y
+  // el suyo aunque ya esté cerrado (cerrar solo impide abonos nuevos).
+  const { data: compromisos = [] } = useCompromisos(form.projectId);
+  const abonables = compromisos.filter(c => !c.cerrado || c.id === expense?.compromisoId);
+  const compromiso = compromisos.find(c => c.id === form.compromisoId);
+  // Lo que falta sin contar este mismo gasto, si ya abonaba a ese compromiso.
+  const falta = compromiso
+    ? Math.max(0, compromiso.total - compromiso.pagado + (expense?.compromisoId === compromiso.id ? Number(expense.amount) : 0))
+    : 0;
+  // Igual que el backend: al editar, solo se revisa si cambia lo que abona
+  // (monto o compromiso); corregir la fecha no pide motivo.
+  const cambiaLoQueAbona = !expense
+    || Number(form.amount) !== Number(expense.amount)
+    || form.compromisoId !== (expense.compromisoId ?? '');
+  const pideMotivo = !!compromiso && cambiaLoQueAbona && Number(form.amount) > 0 && rebasa(falta, Number(form.amount));
   const { data: beneficiarios = [] } = useBeneficiarios();
   // Ya liquidado en un corte: el dueño firmó ese monto, no se toca.
   const enCorte = !!expense?.corteId;
@@ -105,6 +124,9 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
       setError('Ingresa un monto válido mayor a 0'); return false;
     }
     if (!form.date) { setError('Selecciona una fecha'); return false; }
+    if (pideMotivo && !form.motivoExceso.trim()) {
+      setError(`Faltan ${pesos(falta)} para completar el compromiso; escribe el motivo del pago de más`); return false;
+    }
     return true;
   }
 
@@ -122,6 +144,8 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
           date:        new Date(form.date).toISOString(),
           ...(!enCorte && !sinCortes && { descontarEnCorte: form.descontarEnCorte }),
           beneficiario: form.beneficiario.trim() || null,
+          compromisoId: form.compromisoId || null,
+          ...(pideMotivo && { motivoExceso: form.motivoExceso.trim() }),
         };
         await updateMutation.mutateAsync({ id: expense!.id, dto });
       } else {
@@ -133,6 +157,8 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
           date:        new Date(form.date).toISOString(),
           descontarEnCorte: form.descontarEnCorte && !sinCortes,
           beneficiario: form.beneficiario.trim() || null,
+          compromisoId: form.compromisoId || null,
+          ...(pideMotivo && { motivoExceso: form.motivoExceso.trim() }),
         };
         await createMutation.mutateAsync(dto);
       }
@@ -167,7 +193,7 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
             <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Proyecto</label>
             <select
               value={form.projectId}
-              onChange={e => setForm(f => ({ ...f, projectId: e.target.value }))}
+              onChange={e => setForm(f => ({ ...f, projectId: e.target.value, compromisoId: '' }))}
               disabled={isEdit}
               className="w-full px-3 py-2 text-sm rounded-xl outline-none focus:ring-2 focus:ring-yellow-400/50"
               style={{ ...inputStyle, opacity: isEdit ? 0.6 : 1 }}
@@ -218,6 +244,41 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
               />
             </div>
           </div>
+
+          {/* Compromiso de pago al que abona */}
+          {abonables.length > 0 && (
+            <div>
+              <label htmlFor="gasto-compromiso" className="block text-xs font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>Abona a compromiso (opcional)</label>
+              <select
+                id="gasto-compromiso"
+                value={form.compromisoId}
+                onChange={e => setForm(f => ({ ...f, compromisoId: e.target.value }))}
+                className="w-full px-3 py-2 text-sm rounded-xl outline-none focus:ring-2 focus:ring-yellow-400/50"
+                style={inputStyle}
+              >
+                <option value="">Ninguno</option>
+                {abonables.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              </select>
+              {compromiso && (
+                <p className="text-xs mt-1" style={{ color: pideMotivo ? 'var(--gold)' : 'var(--text-tertiary)' }}>
+                  {falta > 0 ? `Faltan ${pesos(falta)} para completarlo` : 'Ya está completo'}
+                </p>
+              )}
+            </div>
+          )}
+          {pideMotivo && (
+            <div>
+              <label htmlFor="gasto-motivo-exceso" className="block text-xs font-medium mb-1" style={{ color: 'var(--gold)' }}>Motivo del pago de más</label>
+              <input
+                id="gasto-motivo-exceso"
+                value={form.motivoExceso}
+                onChange={e => setForm(f => ({ ...f, motivoExceso: e.target.value }))}
+                placeholder="Intereses, ajuste con el dueño…"
+                className="w-full px-3 py-2 text-sm rounded-xl outline-none focus:ring-2 focus:ring-yellow-400/50"
+                style={inputStyle}
+              />
+            </div>
+          )}
 
           {/* A quién se le entregó */}
           <div>
@@ -397,7 +458,7 @@ export default function GastosPage() {
   // El SOCIO solo consulta: sin capturar, editar, borrar ni administrar
   // categorías, y siempre un proyecto suyo (el backend no le responde
   // "todos"). Arranca en el proyecto elegido en el menú.
-  const { isSocio } = useRole();
+  const { isSocio, isAdmin } = useRole();
   const { selectedProjectId: proyectoDelMenu } = useProjectSelection();
   const selectedProject = isSocio ? (proyectoElegido || proyectoDelMenu || '') : proyectoElegido;
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -406,6 +467,8 @@ export default function GastosPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo,   setDateTo]   = useState('');
   const [page, setPage] = useState(1);
+  // Abonos de un compromiso: se elige con un clic en su barra.
+  const [compromisoFiltro, setCompromisoFiltro] = useState<string | null>(null);
 
   // ── Modals state ───────────────────────────────────────────────────────────
   const [expenseModal,  setExpenseModal]  = useState<{ open: boolean; expense: Expense | null }>({ open: false, expense: null });
@@ -435,8 +498,9 @@ export default function GastosPage() {
     [todosLosGastos, selectedCategory]);
   const resumenProyectos = useMemo(() => resumirGastosPorProyecto(deLaCategoria), [deLaCategoria]);
   const expenses = useMemo(
-    () => filtrarPorProyecto(deLaCategoria, subProyecto),
-    [deLaCategoria, subProyecto]);
+    () => filtrarPorProyecto(deLaCategoria, subProyecto)
+      .filter(e => !compromisoFiltro || e.compromisoId === compromisoFiltro),
+    [deLaCategoria, subProyecto, compromisoFiltro]);
   const totalFiltrado = useMemo(() => expenses.reduce((s, e) => s + Number(e.amount), 0), [expenses]);
   const totalCategoria = useMemo(() => deLaCategoria.reduce((s, e) => s + Number(e.amount), 0), [deLaCategoria]);
   const totalPeriodo  = useMemo(() => todosLosGastos.reduce((s, e) => s + Number(e.amount), 0), [todosLosGastos]);
@@ -456,6 +520,7 @@ export default function GastosPage() {
   function clearFilters() {
     setSelectedCategory('');
     setSubProyecto(null);
+    setCompromisoFiltro(null);
     setDateFrom('');
     setDateTo('');
     setPage(1);
@@ -527,7 +592,7 @@ export default function GastosPage() {
       <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <select
           value={selectedProject}
-          onChange={e => { setSelectedProject(e.target.value); setSubProyecto(null); setPage(1); }}
+          onChange={e => { setSelectedProject(e.target.value); setSubProyecto(null); setCompromisoFiltro(null); setPage(1); }}
           className="px-3 py-2.5 text-sm rounded-xl outline-none focus:ring-2 focus:ring-yellow-400/50 transition cursor-pointer"
           style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
         >
@@ -553,7 +618,7 @@ export default function GastosPage() {
           style={{ backgroundColor: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
         />
 
-        {(selectedCategory || subProyecto || dateFrom || dateTo) && (
+        {(selectedCategory || subProyecto || compromisoFiltro || dateFrom || dateTo) && (
           <button
             onClick={clearFilters}
             className="px-3 py-2.5 text-sm rounded-xl transition"
@@ -619,6 +684,16 @@ export default function GastosPage() {
         </div>
       )}
 
+      {/* ── Compromisos de pago del proyecto ── */}
+      {selectedProject && (
+        <CompromisosPanel
+          projectId={selectedProject}
+          editable={isAdmin}
+          seleccionado={compromisoFiltro}
+          onSeleccionar={id => { setCompromisoFiltro(id); setPage(1); }}
+        />
+      )}
+
       {/* ── Tabla ── */}
       <div className="rounded-2xl shadow-sm overflow-hidden" style={{ backgroundColor: 'var(--surface)' }}>
         {loadingExpenses ? (
@@ -675,6 +750,12 @@ export default function GastosPage() {
                           {expense.description || <span style={{ color: 'var(--text-tertiary)' }}>—</span>}
                           {expense.beneficiario && (
                             <span className="ml-1" style={{ color: 'var(--text-tertiary)' }}>· {expense.beneficiario}</span>
+                          )}
+                          {expense.compromiso && (
+                            <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ color: 'var(--accent)', backgroundColor: 'var(--accent-pale)' }}
+                                  title={expense.motivoExceso ? `Pago de más: ${expense.motivoExceso}` : undefined}>
+                              {expense.compromiso.nombre}{expense.motivoExceso ? ' · de más' : ''}
+                            </span>
                           )}
                           {expense.descontarEnCorte && !expense.corteId && (
                             <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded" style={{ color: 'var(--gold)', backgroundColor: 'var(--bg-secondary)' }}>
