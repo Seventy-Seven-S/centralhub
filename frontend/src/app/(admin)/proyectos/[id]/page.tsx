@@ -9,6 +9,7 @@ import { useRole } from '@/hooks/useRole';
 import { formatCurrency } from '@/lib/utils';
 import api from '@/lib/api';
 import { RepartoProyecto } from '@/components/proyectos/RepartoProyecto';
+import CompromisosPanel from '@/components/gastos/CompromisosPanel';
 
 const PAGE_SIZE = 20;
 
@@ -83,6 +84,8 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
   const [sortBy, setSortBy] = useState('reciente');
 
   const { canOnlyViewLots, isSocio } = useRole();
+  // Los compromisos salen de Gastos: el asesor no tiene acceso a ellos.
+  const veCompromisos = !canOnlyViewLots;
   const { data: proyecto, isLoading: loadingProyecto, isError } = useProyectoById(id);
   // Los contratos traen clientes y saldos: el socio no los ve (ni los pide).
   const { data: contratos = [], isLoading: loadingContratos }   = useContratosByProject(id, !isSocio);
@@ -174,6 +177,9 @@ export default function ProyectoDetallePage({ params }: { params: Promise<{ id: 
 
       {/* ── SECCIÓN 3B: Acuerdo de reparto (solo si el proyecto tiene) ── */}
       {proyecto.reparto && <RepartoProyecto reparto={proyecto.reparto} />}
+
+      {/* ── SECCIÓN 3C: Compromisos de pago (solo lectura; se administran en Gastos) ── */}
+      {veCompromisos && <CompromisosPanel projectId={id} editable={false} />}
 
       {/* ── SECCIÓN 4: Contratos ── */}
       {!isSocio && <div className="bg-white rounded-2xl shadow-sm overflow-hidden">
