@@ -28,50 +28,51 @@ enum UserStatus {
 }
 
 model User {
-  id            String      @id @default(uuid())
-  email         String      @unique
-  password      String
-  firstName     String
-  lastName      String
-  phone         String?
-  role          UserRole    @default(AGENT)
-  status        UserStatus  @default(ACTIVE)
-  
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  lastLogin     DateTime?
-  
-  emailVerified    Boolean     @default(false)
-  twoFactorCode    String?
-  twoFactorExpiry  DateTime?
-  // Fallos con el código vigente; al llegar al tope el código se invalida.
-  twoFactorAttempts Int      @default(0)
+  id        String     @id @default(uuid())
+  email     String     @unique
+  password  String
+  firstName String
+  lastName  String
+  phone     String?
+  role      UserRole   @default(AGENT)
+  status    UserStatus @default(ACTIVE)
 
-  refreshTokens      RefreshToken[]
-  activities         Activity[]
-  documents          Document[]
-  paymentsCreated    Payment[]
-  expensesCreated    Expense[]         @relation("ExpenseCreatedBy")
-  categoriesCreated  ExpenseCategory[] @relation("CategoryCreatedBy")
-  cortesCreados      Corte[]           @relation("CorteCreatedBy")
-  cortesDiarios      CorteDiario[]     @relation("CorteDiarioCobrador")
-  cortesRecibidos    CorteDiario[]     @relation("CorteDiarioRecibidoPor")
-  traspasosCreados   Traspaso[]        @relation("TraspasoCreatedBy")
-  lotsReserved       Lot[]             @relation("LotReservedByAgent")
-  contractsAsAgent   Contract[]        @relation("ContractAgent")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  lastLogin DateTime?
+
+  emailVerified     Boolean   @default(false)
+  twoFactorCode     String?
+  twoFactorExpiry   DateTime?
+  // Fallos con el código vigente; al llegar al tope el código se invalida.
+  twoFactorAttempts Int       @default(0)
+
+  refreshTokens     RefreshToken[]
+  activities        Activity[]
+  documents         Document[]
+  paymentsCreated   Payment[]
+  expensesCreated   Expense[]         @relation("ExpenseCreatedBy")
+  categoriesCreated ExpenseCategory[] @relation("CategoryCreatedBy")
+  cortesCreados     Corte[]           @relation("CorteCreatedBy")
+  cortesDiarios     CorteDiario[]     @relation("CorteDiarioCobrador")
+  cortesRecibidos   CorteDiario[]     @relation("CorteDiarioRecibidoPor")
+  traspasosCreados  Traspaso[]        @relation("TraspasoCreatedBy")
+  lotsReserved      Lot[]             @relation("LotReservedByAgent")
+  contractsAsAgent  Contract[]        @relation("ContractAgent")
 
   // Ajustes de pantalla de ESTE usuario (p.ej. el orden en que acomodó las
   // tarjetas de Proyectos). No son datos del negocio: si se pierden, la
   // aplicación sigue igual, solo vuelve al orden por omisión.
-  preferencias       Json?
+  preferencias Json?
 
-  otrosIngresos      OtroIngreso[]  @relation("OtroIngresoCreatedBy")
+  otrosIngresos OtroIngreso[] @relation("OtroIngresoCreatedBy")
 
   // Proyectos que un SOCIO puede consultar. Para los demás roles no aplica.
   proyectosSocio     ProyectoSocio[]
+  compromisosCreados CompromisoPago[] @relation("CompromisoCreatedBy")
+  cambiosContrato    CambioContrato[]
 
   @@map("users")
-  cambiosContrato   CambioContrato[]
 }
 
 // Qué proyectos puede consultar cada usuario con rol SOCIO.
@@ -80,8 +81,8 @@ model ProyectoSocio {
   projectId String   @map("project_id")
   createdAt DateTime @default(now()) @map("created_at")
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@id([userId, projectId])
   @@index([projectId])
@@ -89,12 +90,12 @@ model ProyectoSocio {
 }
 
 model RefreshToken {
-  id        String   @id @default(uuid())
-  token     String   @unique
+  id        String    @id @default(uuid())
+  token     String    @unique
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
   // Cuándo se usó para renovar la sesión. Antes el token se BORRABA al usarse,
   // y con dos pestañas abiertas la segunda llegaba con un token ya gastado y
   // sacaba a la persona del sistema. Ahora se marca y se acepta unos segundos
@@ -116,13 +117,13 @@ enum ClientUserStatus {
 }
 
 model ClientUser {
-  id            String            @id @default(uuid())
-  clientId      String            @unique
-  email         String            @unique
-  password      String
-  
-  status        ClientUserStatus  @default(ACTIVE)
-  emailVerified Boolean           @default(false)
+  id       String @id @default(uuid())
+  clientId String @unique
+  email    String @unique
+  password String
+
+  status        ClientUserStatus @default(ACTIVE)
+  emailVerified Boolean          @default(false)
 
   // Enlace de activación del portal (un solo uso, 7 días). Solo se guarda el
   // SHA-256 del token: con una copia de la base no se puede activar la cuenta
@@ -131,25 +132,25 @@ model ClientUser {
   activationTokenHash      String?   @unique
   activationTokenExpiresAt DateTime?
   activationTokenUsedAt    DateTime?
-  
-  lastLogin     DateTime?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  
-  client        Client            @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  lastLogin DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  client        Client               @relation(fields: [clientId], references: [id], onDelete: Cascade)
   refreshTokens ClientRefreshToken[]
-  
+
   @@map("client_users")
 }
 
 model ClientRefreshToken {
-  id            String       @id @default(uuid())
-  token         String       @unique
-  clientUserId  String
-  clientUser    ClientUser   @relation(fields: [clientUserId], references: [id], onDelete: Cascade)
-  expiresAt     DateTime
-  createdAt     DateTime     @default(now())
-  
+  id           String     @id @default(uuid())
+  token        String     @unique
+  clientUserId String
+  clientUser   ClientUser @relation(fields: [clientUserId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  createdAt    DateTime   @default(now())
+
   @@map("client_refresh_tokens")
 }
 
@@ -175,46 +176,47 @@ enum CommissionConfigType {
 }
 
 model Project {
-  id                String        @id @default(uuid())
-  code              String        @unique
-  name              String
-  description       String?
-  status            ProjectStatus @default(ACTIVE)
-  location          String
-  city              String
-  state             String
-  totalAreaM2       Float?
-  startDate         DateTime?
-  completionDate    DateTime?
-  
-  commissionType    CommissionConfigType  @default(PERCENTAGE)
-  commissionValue   Float?
+  id             String        @id @default(uuid())
+  code           String        @unique
+  name           String
+  description    String?
+  status         ProjectStatus @default(ACTIVE)
+  location       String
+  city           String
+  state          String
+  totalAreaM2    Float?
+  startDate      DateTime?
+  completionDate DateTime?
+
+  commissionType  CommissionConfigType @default(PERCENTAGE)
+  commissionValue Float?
 
   // Quién firma de recibido en los cortes de este proyecto. Vivía como un mapa
   // fijo en el código del frontend, y JSA 4 estaba mal escrito ahí: el sistema
   // prellenaba "Antonio Isassi" cuando son Carlos y Marilina. Como dato se
   // corrige sin desplegar y no depende de que alguien lo teclee bien cada vez.
-  duenoTerreno      String?  @map("dueno_terreno")
+  duenoTerreno String? @map("dueno_terreno")
 
   // Proyecto que no se liquida por cortes (VDR): no hay dueño a quien
   // entregarle, sus finanzas son ingresos menos todos sus gastos. Sin esto el
   // "pendiente por entregar" crecía para siempre con todo lo cobrado.
-  sinCortes         Boolean  @default(false) @map("sin_cortes")
-  
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
-  
-  lots              Lot[]
-  contracts         Contract[]
-  clientProjects    ClientProject[]
-  expenses          Expense[]
-  cortes            Corte[]
+  sinCortes Boolean @default(false) @map("sin_cortes")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lots               Lot[]
+  contracts          Contract[]
+  clientProjects     ClientProject[]
+  expenses           Expense[]
+  cortes             Corte[]
   compromisosTerreno CompromisoTerreno[]
   acuerdoReparto     AcuerdoReparto?
   socios             ProyectoSocio[]
+  compromisos        CompromisoPago[]
+  otrosIngresos      OtroIngreso[]
 
   @@map("projects")
-  otrosIngresos      OtroIngreso[]
 }
 
 // ============================================================================
@@ -229,51 +231,51 @@ enum ClientStatus {
 }
 
 model Client {
-  id                String          @id @default(uuid())
-  globalCode        String          @unique
-  firstName         String
-  lastName          String
-  email             String?
-  phone             String
-  whatsappPhone     String?
-  address           String?
-  city              String?
-  state             String?
-  zipCode           String?
-  
-  ine               String?
-  curp              String?
-  estadoCivil       String?
-  lugarNacimiento   String?
-  
-  status            ClientStatus    @default(LEAD)
-  notes             String?
-  
-  createdAt         DateTime        @default(now())
-  updatedAt         DateTime        @updatedAt
-  
-  clientUser        ClientUser?
-  projects          ClientProject[]
-  contracts         Contract[]
-  payments          Payment[]
-  activities        Activity[]
+  id            String  @id @default(uuid())
+  globalCode    String  @unique
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String
+  whatsappPhone String?
+  address       String?
+  city          String?
+  state         String?
+  zipCode       String?
+
+  ine             String?
+  curp            String?
+  estadoCivil     String?
+  lugarNacimiento String?
+
+  status ClientStatus @default(LEAD)
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clientUser            ClientUser?
+  projects              ClientProject[]
+  contracts             Contract[]
+  payments              Payment[]
+  activities            Activity[]
+  traspasosComoAnterior Traspaso[]      @relation("TraspasoAnterior")
+  traspasosComoNuevo    Traspaso[]      @relation("TraspasoNuevo")
 
   @@map("clients")
-  traspasosComoAnterior Traspaso[]   @relation("TraspasoAnterior")
-  traspasosComoNuevo    Traspaso[]   @relation("TraspasoNuevo")
 }
 
 model ClientProject {
-  id              String   @id @default(uuid())
-  clientId        String
-  projectId       String
-  projectCode     String
-  registeredAt    DateTime @default(now())
-  active          Boolean  @default(true)
-  
-  client          Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  
+  id           String   @id @default(uuid())
+  clientId     String
+  projectId    String
+  projectCode  String
+  registeredAt DateTime @default(now())
+  active       Boolean  @default(true)
+
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
   @@unique([clientId, projectId])
   @@map("client_projects")
 }
@@ -297,34 +299,34 @@ enum Orientation {
 }
 
 model Lot {
-  id                  String       @id @default(uuid())
-  projectId           String
-  manzana             Int
-  lotNumber           String
-  areaM2              Float
-  orientation         Orientation?
-  
-  basePrice           Float
-  currentPrice        Float
-  
-  status              LotStatus    @default(AVAILABLE)
-  reservedAt          DateTime?
-  reservationExpiry   DateTime?
-  reservationDeposit  Float?
+  id          String       @id @default(uuid())
+  projectId   String
+  manzana     Int
+  lotNumber   String
+  areaM2      Float
+  orientation Orientation?
 
-  reservedByName      String?
-  reservedByPhone     String?
-  reservedByEmail     String?
-  reservedByAgentId   String?
+  basePrice    Float
+  currentPrice Float
 
-  features            Json?
+  status             LotStatus @default(AVAILABLE)
+  reservedAt         DateTime?
+  reservationExpiry  DateTime?
+  reservationDeposit Float?
 
-  createdAt           DateTime     @default(now())
-  updatedAt           DateTime     @updatedAt
+  reservedByName    String?
+  reservedByPhone   String?
+  reservedByEmail   String?
+  reservedByAgentId String?
 
-  project             Project      @relation(fields: [projectId], references: [id])
-  contracts           ContractLot[]
-  reservedByAgent     User?        @relation("LotReservedByAgent", fields: [reservedByAgentId], references: [id])
+  features Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  project         Project       @relation(fields: [projectId], references: [id])
+  contracts       ContractLot[]
+  reservedByAgent User?         @relation("LotReservedByAgent", fields: [reservedByAgentId], references: [id])
 
   @@unique([projectId, manzana, lotNumber])
   @@map("lots")
@@ -361,73 +363,73 @@ enum PaymentPlanType {
 }
 
 model Contract {
-  id                  String           @id @default(uuid())
-  contractNumber      String           @unique
-  clientId            String
-  projectId           String
-  agentId             String?
-  
-  contractDate        DateTime
-  status              ContractStatus   @default(DRAFT)
-  
-  totalPrice          Float
-  downPayment         Float
-  financingAmount     Float
-  balance             Float?
-  
-  paymentPlanType     PaymentPlanType  @default(INSTALLMENTS)
-  installmentCount    Int?
-  installmentAmount   Float?
-  interestRate        Float?
-  
-  moraMonthsCount     Int              @default(0)
-  codigoLegado        String?          @unique @map("codigo_legado")
+  id             String  @id @default(uuid())
+  contractNumber String  @unique
+  clientId       String
+  projectId      String
+  agentId        String?
 
-  startDate           DateTime?
-  endDate             DateTime?
-  
-  notes               String?
-  contractFileUrl     String?
+  contractDate DateTime
+  status       ContractStatus @default(DRAFT)
+
+  totalPrice      Float
+  downPayment     Float
+  financingAmount Float
+  balance         Float?
+
+  paymentPlanType   PaymentPlanType @default(INSTALLMENTS)
+  installmentCount  Int?
+  installmentAmount Float?
+  interestRate      Float?
+
+  moraMonthsCount Int     @default(0)
+  codigoLegado    String? @unique @map("codigo_legado")
+
+  startDate DateTime?
+  endDate   DateTime?
+
+  notes             String?
+  contractFileUrl   String?
   // Rescisión / cancelación: quién, cuándo, por qué y el documento firmado
   // de evidencia (KEY del storage privado, igual que contractFileUrl).
-  rescindedAt         DateTime?
-  rescindedById       String?
-  rescissionReason    String?
-  rescissionFileUrl   String?
-  
-  createdAt           DateTime         @default(now())
-  updatedAt           DateTime         @updatedAt
-  
-  client              Client           @relation(fields: [clientId], references: [id])
-  project             Project          @relation(fields: [projectId], references: [id])
+  rescindedAt       DateTime?
+  rescindedById     String?
+  rescissionReason  String?
+  rescissionFileUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client           Client            @relation(fields: [clientId], references: [id])
+  project          Project           @relation(fields: [projectId], references: [id])
   // Asesor asignado — opcional (venta directa de oficina, sin comisión, no
   // tiene asesor). Cuando SÍ tiene valor, debe ser un usuario real: FK
   // forzada por Postgres, no solo por la app. Si el usuario se da de baja,
   // el contrato sobrevive y solo pierde la atribución (SetNull) — nunca se
   // borra un contrato porque se dio de baja a un asesor.
-  agent               User?            @relation("ContractAgent", fields: [agentId], references: [id], onDelete: SetNull)
-  lots                ContractLot[]
-  payments            Payment[]
-  paymentSchedules    PaymentSchedule[]
-  coOwners            CoOwner[]
-  cuotas              Cuota[]
-  cambios             CambioContrato[]
-  estadoCuentaLogs    EstadoCuentaLog[]
+  agent            User?             @relation("ContractAgent", fields: [agentId], references: [id], onDelete: SetNull)
+  lots             ContractLot[]
+  payments         Payment[]
+  paymentSchedules PaymentSchedule[]
+  coOwners         CoOwner[]
+  cuotas           Cuota[]
+  cambios          CambioContrato[]
+  estadoCuentaLogs EstadoCuentaLog[]
+  traspasosOrigen  Traspaso[]        @relation("TraspasoOrigen")
+  traspasosDestino Traspaso[]        @relation("TraspasoDestino")
 
   @@map("contracts")
-  traspasosOrigen   Traspaso[]       @relation("TraspasoOrigen")
-  traspasosDestino  Traspaso[]       @relation("TraspasoDestino")
 }
 
 model ContractLot {
-  id            String   @id @default(uuid())
-  contractId    String
-  lotId         String
-  priceAtSale   Float
-  createdAt     DateTime @default(now())
-  
-  contract      Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  lot           Lot      @relation(fields: [lotId], references: [id])
+  id          String   @id @default(uuid())
+  contractId  String
+  lotId       String
+  priceAtSale Float
+  createdAt   DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  lot      Lot      @relation(fields: [lotId], references: [id])
 
   @@map("contract_lots")
 }
@@ -437,20 +439,20 @@ model ContractLot {
 // ============================================================================
 
 model CoOwner {
-  id              String   @id @default(uuid())
+  id              String  @id @default(uuid())
   contractId      String
   firstName       String
   lastName        String
   ine             String
   estadoCivil     String
   lugarNacimiento String
-  isPrimary       Boolean  @default(false)
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  
-  contract        Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  
+  isPrimary       Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
   @@map("co_owners")
 }
 
@@ -484,55 +486,55 @@ enum PaymentStatus {
 }
 
 model Payment {
-  id                String        @id @default(uuid())
-  paymentNumber     String        @unique
+  id             String  @id @default(uuid())
+  paymentNumber  String  @unique
   // Generada por el cliente (frontend) por intento de pago — protege contra
   // doble-submit (doble clic, retry de red, doble pestaña). Nullable: los
   // pagos históricos migrados no la tienen. Nueva desde esta tanda, todo
   // pago creado vía registrarPagoMensualidad la requiere.
-  idempotencyKey    String?       @unique @map("idempotency_key")
-  contractId        String
-  clientId          String
+  idempotencyKey String? @unique @map("idempotency_key")
+  contractId     String
+  clientId       String
 
   paymentType       PaymentType
   paymentMethod     PaymentMethod
   amount            Float
   installmentAmount Float?
   extraAmount       Float?
-  
-  paymentDate       DateTime
-  concept           String
-  referenceNumber   String?
-  
-  status            PaymentStatus @default(CONFIRMED)
-  balanceAfter      Float?
-  
-  notes             String?
-  receiptUrl        String?
-  
-  createdAt         DateTime      @default(now())
-  createdBy         String?
-  updatedAt         DateTime      @updatedAt
-  
+
+  paymentDate     DateTime
+  concept         String
+  referenceNumber String?
+
+  status       PaymentStatus @default(CONFIRMED)
+  balanceAfter Float?
+
+  notes      String?
+  receiptUrl String?
+
+  createdAt DateTime @default(now())
+  createdBy String?
+  updatedAt DateTime @updatedAt
+
   // Corte en el que este pago se reportó/entregó al dueño (null = pendiente de corte)
-  corteId           String?       @map("corte_id")
-  corte             Corte?        @relation(fields: [corteId], references: [id])
+  corteId String? @map("corte_id")
+  corte   Corte?  @relation(fields: [corteId], references: [id])
 
   // Corte DIARIO en el que quien cobró entregó este dinero al administrador.
   // Independiente de corteId: son dos preguntas distintas sobre el mismo pago.
-  corteDiarioId     String?       @map("corte_diario_id")
-  corteDiario       CorteDiario?  @relation(fields: [corteDiarioId], references: [id])
+  corteDiarioId String?      @map("corte_diario_id")
+  corteDiario   CorteDiario? @relation(fields: [corteDiarioId], references: [id])
 
   // Traspaso del que proviene este abono (solo en TRASPASO_ENTRADA).
-  traspasoId        String?       @map("traspaso_id")
-  traspaso          Traspaso?     @relation(fields: [traspasoId], references: [id])
+  traspasoId String?   @map("traspaso_id")
+  traspaso   Traspaso? @relation(fields: [traspasoId], references: [id])
 
   // Solo en RESCISSION_REFUND creados al cancelar desde la app.
-  gastoDevolucion   Expense?      @relation("GastoDeDevolucion")
+  gastoDevolucion Expense? @relation("GastoDeDevolucion")
 
-  contract          Contract      @relation(fields: [contractId], references: [id])
-  client            Client        @relation(fields: [clientId], references: [id])
-  createdByUser     User?         @relation(fields: [createdBy], references: [id])
+  contract      Contract @relation(fields: [contractId], references: [id])
+  client        Client   @relation(fields: [clientId], references: [id])
+  createdByUser User?    @relation(fields: [createdBy], references: [id])
 
   @@index([corteId])
   @@index([corteDiarioId])
@@ -547,24 +549,24 @@ model Payment {
 // Los pagos ligados nunca se vuelven a proponer en otro corte; los egresos
 // del reparto (dueño, Central, etc.) se registran como Expense ligados al corte.
 model Corte {
-  id              String    @id @default(uuid())
-  projectId       String
-  numero          Int                       // consecutivo por proyecto
-  fecha           DateTime                  // fecha del corte / entrega
-  periodoInicio   DateTime?                 // primer pago incluido
-  periodoFin      DateTime?                 // último pago incluido
-  totalIngresos   Float
-  totalEgresos    Float
-  entregadoDueno  Float
-  dueno           String                    // nombre del dueño que firma de recibido
-  notas           String?
-  createdById     String
-  createdAt       DateTime  @default(now())
+  id             String    @id @default(uuid())
+  projectId      String
+  numero         Int // consecutivo por proyecto
+  fecha          DateTime // fecha del corte / entrega
+  periodoInicio  DateTime? // primer pago incluido
+  periodoFin     DateTime? // último pago incluido
+  totalIngresos  Float
+  totalEgresos   Float
+  entregadoDueno Float
+  dueno          String // nombre del dueño que firma de recibido
+  notas          String?
+  createdById    String
+  createdAt      DateTime  @default(now())
 
-  project         Project   @relation(fields: [projectId], references: [id])
-  createdBy       User      @relation("CorteCreatedBy", fields: [createdById], references: [id])
-  payments        Payment[]
-  expenses        Expense[]
+  project   Project   @relation(fields: [projectId], references: [id])
+  createdBy User      @relation("CorteCreatedBy", fields: [createdById], references: [id])
+  payments  Payment[]
+  expenses  Expense[]
 
   @@unique([projectId, numero])
   @@map("cortes")
@@ -585,29 +587,29 @@ enum CorteDiarioStatus {
 }
 
 model CorteDiario {
-  id            String            @id @default(uuid())
-  numero        Int               @unique          // consecutivo global, no por proyecto
-  fecha         DateTime          @db.Date         // día operativo que se cierra
-  cobradorId    String            @map("cobrador_id")
-  status        CorteDiarioStatus @default(PENDIENTE_ENTREGA)
+  id         String            @id @default(uuid())
+  numero     Int               @unique // consecutivo global, no por proyecto
+  fecha      DateTime          @db.Date // día operativo que se cierra
+  cobradorId String            @map("cobrador_id")
+  status     CorteDiarioStatus @default(PENDIENTE_ENTREGA)
 
-  totalEfectivo Float             @map("total_efectivo")  // suma de los pagos CASH ligados
-  totalOtros    Float             @map("total_otros")     // TRANSFER/CHECK/CARD — informativo
-  declarado     Float                                     // lo que la cobradora dice que entrega
-  recibido      Float?                                    // lo que el administrador contó
-  diferencia    Float?                                    // recibido − declarado (negativo = faltante)
+  totalEfectivo Float  @map("total_efectivo") // suma de los pagos CASH ligados
+  totalOtros    Float  @map("total_otros") // TRANSFER/CHECK/CARD — informativo
+  declarado     Float // lo que la cobradora dice que entrega
+  recibido      Float? // lo que el administrador contó
+  diferencia    Float? // recibido − declarado (negativo = faltante)
 
-  cerradoAt     DateTime          @default(now()) @map("cerrado_at")
-  recibidoAt    DateTime?         @map("recibido_at")
-  recibidoPorId String?           @map("recibido_por_id")
-  notaCobrador  String?           @map("nota_cobrador")
-  notaAdmin     String?           @map("nota_admin")      // obligatoria si hay diferencia
+  cerradoAt     DateTime  @default(now()) @map("cerrado_at")
+  recibidoAt    DateTime? @map("recibido_at")
+  recibidoPorId String?   @map("recibido_por_id")
+  notaCobrador  String?   @map("nota_cobrador")
+  notaAdmin     String?   @map("nota_admin") // obligatoria si hay diferencia
 
-  cobrador      User              @relation("CorteDiarioCobrador", fields: [cobradorId], references: [id])
-  recibidoPor   User?             @relation("CorteDiarioRecibidoPor", fields: [recibidoPorId], references: [id])
-  payments      Payment[]
+  cobrador    User      @relation("CorteDiarioCobrador", fields: [cobradorId], references: [id])
+  recibidoPor User?     @relation("CorteDiarioRecibidoPor", fields: [recibidoPorId], references: [id])
+  payments    Payment[]
 
-  @@unique([cobradorId, fecha])   // un corte por persona por día
+  @@unique([cobradorId, fecha]) // un corte por persona por día
   @@index([status, fecha])
   @@map("cortes_diarios")
 }
@@ -621,40 +623,40 @@ model CorteDiario {
 // ============================================================================
 
 enum TraspasoTipo {
-  CAMBIO_TITULAR   // mismo lote y proyecto: el contrato sigue, cambia el dueño
-  REUBICACION      // otro lote u otro proyecto: se cierra uno y se abre otro
+  CAMBIO_TITULAR // mismo lote y proyecto: el contrato sigue, cambia el dueño
+  REUBICACION // otro lote u otro proyecto: se cierra uno y se abre otro
 }
 
 model Traspaso {
-  id                String       @id @default(uuid())
-  numero            Int          @unique
-  fecha             DateTime
-  tipo              TraspasoTipo
+  id     String       @id @default(uuid())
+  numero Int          @unique
+  fecha  DateTime
+  tipo   TraspasoTipo
 
-  contratoOrigenId  String       @map("contrato_origen_id")
-  contratoDestinoId String?      @map("contrato_destino_id")
+  contratoOrigenId  String  @map("contrato_origen_id")
+  contratoDestinoId String? @map("contrato_destino_id")
 
-  clienteAnteriorId String       @map("cliente_anterior_id")
-  clienteNuevoId    String       @map("cliente_nuevo_id")
+  clienteAnteriorId String @map("cliente_anterior_id")
+  clienteNuevoId    String @map("cliente_nuevo_id")
 
-  montoAbonado      Float        @map("monto_abonado")
-  montoRespetado    Float        @map("monto_respetado")
+  montoAbonado   Float @map("monto_abonado")
+  montoRespetado Float @map("monto_respetado")
 
-  motivo            String?
+  motivo       String?
   // Obligatoria si montoRespetado <> montoAbonado: sin ella el dinero que no
   // pasó quedaría sin explicación.
-  nota              String?
-  documentoUrl      String?      @map("documento_url")
+  nota         String?
+  documentoUrl String? @map("documento_url")
 
-  createdById       String       @map("created_by_id")
-  createdAt         DateTime     @default(now()) @map("created_at")
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  contratoOrigen    Contract     @relation("TraspasoOrigen",  fields: [contratoOrigenId],  references: [id])
-  contratoDestino   Contract?    @relation("TraspasoDestino", fields: [contratoDestinoId], references: [id])
-  clienteAnterior   Client       @relation("TraspasoAnterior", fields: [clienteAnteriorId], references: [id])
-  clienteNuevo      Client       @relation("TraspasoNuevo",    fields: [clienteNuevoId],    references: [id])
-  createdBy         User         @relation("TraspasoCreatedBy", fields: [createdById], references: [id])
-  payments          Payment[]
+  contratoOrigen  Contract  @relation("TraspasoOrigen", fields: [contratoOrigenId], references: [id])
+  contratoDestino Contract? @relation("TraspasoDestino", fields: [contratoDestinoId], references: [id])
+  clienteAnterior Client    @relation("TraspasoAnterior", fields: [clienteAnteriorId], references: [id])
+  clienteNuevo    Client    @relation("TraspasoNuevo", fields: [clienteNuevoId], references: [id])
+  createdBy       User      @relation("TraspasoCreatedBy", fields: [createdById], references: [id])
+  payments        Payment[]
 
   @@index([contratoOrigenId])
   @@index([fecha])
@@ -675,9 +677,9 @@ model Traspaso {
 // pago da el mismo folio).
 // ============================================================================
 model ReciboLog {
-  id             String   @id @default(uuid())
-  folio          String
-  paymentId      String   @unique
+  id        String @id @default(uuid())
+  folio     String
+  paymentId String @unique
 
   clienteNombre  String
   codigoLegado   String?
@@ -691,37 +693,37 @@ model ReciboLog {
   concepto       String
   balanceDespues Float
 
-  issuedAt       DateTime @default(now())
-  issuedByIp     String?
+  issuedAt   DateTime @default(now())
+  issuedByIp String?
 
   // Desenlace del correo al cliente. Antes, si Resend fallaba, el error solo
   // quedaba en el log del servidor: el cliente no recibía nada y nadie se
   // enteraba. SIN_CORREO no es un fallo — es que no había a dónde mandarlo.
-  envioEstado    EnvioReciboEstado @default(PENDIENTE)
-  envioDestino   String?
-  envioError     String?
-  envioAt        DateTime?
-  envioIntentos  Int      @default(0)
+  envioEstado   EnvioReciboEstado @default(PENDIENTE)
+  envioDestino  String?
+  envioError    String?
+  envioAt       DateTime?
+  envioIntentos Int               @default(0)
 
   @@index([envioEstado])
   @@map("recibo_logs")
 }
 
 model PaymentSchedule {
-  id                String        @id @default(uuid())
+  id                String   @id @default(uuid())
   contractId        String
   installmentNumber Int
   dueDate           DateTime
   expectedAmount    Float
-  
-  status            String        @default("PENDING")
-  paidAmount        Float?
-  paymentId         String?
-  mes               String?
 
-  createdAt         DateTime      @default(now())
+  status     String  @default("PENDING")
+  paidAmount Float?
+  paymentId  String?
+  mes        String?
 
-  contract          Contract      @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
 
   @@map("payment_schedules")
 }
@@ -746,22 +748,22 @@ enum ActivityStatus {
 }
 
 model Activity {
-  id            String         @id @default(uuid())
-  clientId      String
-  userId        String
-  contractId    String?
-  
-  activityType  ActivityType
-  title         String
-  description   String?
-  activityDate  DateTime
-  status        ActivityStatus @default(PENDING)
-  
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  
-  client        Client         @relation(fields: [clientId], references: [id])
-  user          User           @relation(fields: [userId], references: [id])
+  id         String  @id @default(uuid())
+  clientId   String
+  userId     String
+  contractId String?
+
+  activityType ActivityType
+  title        String
+  description  String?
+  activityDate DateTime
+  status       ActivityStatus @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client Client @relation(fields: [clientId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
 
   @@map("activities")
 }
@@ -788,11 +790,11 @@ model Document {
   fileUrl         String
   fileSize        Int?
   mimeType        String?
-  
-  uploadedBy      String
-  createdAt       DateTime     @default(now())
-  
-  user            User         @relation(fields: [uploadedBy], references: [id])
+
+  uploadedBy String
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [uploadedBy], references: [id])
 
   @@index([relatedEntity, relatedEntityId])
   @@map("documents")
@@ -809,29 +811,29 @@ enum CuotaStatus {
 }
 
 model Cuota {
-  id                String   @id @default(uuid())
+  id String @id @default(uuid())
 
   // Relations
-  contractId        String   @map("contract_id")
-  contract          Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  contractId String   @map("contract_id")
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
 
   // Cuota details
-  numeroCuota       Int      @map("numero_cuota")       // 1, 2, 3, ..., 60
-  mes               String                               // "Enero 2025", "Febrero 2025"
+  numeroCuota Int    @map("numero_cuota") // 1, 2, 3, ..., 60
+  mes         String // "Enero 2025", "Febrero 2025"
 
   // Amounts
-  montoEsperado     Float    @map("monto_esperado")
-  montoPagado       Float    @default(0) @map("monto_pagado")
+  montoEsperado Float @map("monto_esperado")
+  montoPagado   Float @default(0) @map("monto_pagado")
 
   // Dates
-  fechaVencimiento  DateTime @map("fecha_vencimiento")
-  fechaPago         DateTime? @map("fecha_pago")
+  fechaVencimiento DateTime  @map("fecha_vencimiento")
+  fechaPago        DateTime? @map("fecha_pago")
 
   // Status
-  status            CuotaStatus @default(PENDIENTE)
+  status CuotaStatus @default(PENDIENTE)
 
   // Timestamps
-  createdAt         DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([contractId, numeroCuota])
   @@index([contractId])
@@ -844,26 +846,26 @@ model Cuota {
 // ============================================================================
 
 model CompromisoTerreno {
-  id                String   @id @default(uuid())
+  id String @id @default(uuid())
 
   // Relations
-  projectId         String   @map("project_id")
-  project           Project  @relation(fields: [projectId], references: [id])
-  pagos             PagoTerreno[]
+  projectId String        @map("project_id")
+  project   Project       @relation(fields: [projectId], references: [id])
+  pagos     PagoTerreno[]
 
   // Commitment details
-  concepto          String                               // "10H", "7.4H", "1.3H"
-  descripcion       String?
-  beneficiario      String                               // Land owner name
+  concepto     String // "10H", "7.4H", "1.3H"
+  descripcion  String?
+  beneficiario String // Land owner name
 
   // Amounts
-  montoTotal        Float    @map("monto_total")
-  pagadoAcumulado   Float    @default(0) @map("pagado_acumulado")
-  pendiente         Float
+  montoTotal      Float @map("monto_total")
+  pagadoAcumulado Float @default(0) @map("pagado_acumulado")
+  pendiente       Float
 
   // Timestamps
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([projectId])
   @@map("compromisos_terreno")
@@ -874,19 +876,19 @@ model CompromisoTerreno {
 // ============================================================================
 
 model PagoTerreno {
-  id                String   @id @default(uuid())
+  id String @id @default(uuid())
 
   // Relations
-  compromisoId      String   @map("compromiso_id")
-  compromiso        CompromisoTerreno @relation(fields: [compromisoId], references: [id], onDelete: Cascade)
+  compromisoId String            @map("compromiso_id")
+  compromiso   CompromisoTerreno @relation(fields: [compromisoId], references: [id], onDelete: Cascade)
 
   // Payment details
-  fecha             DateTime
-  monto             Float
-  concepto          String?
+  fecha    DateTime
+  monto    Float
+  concepto String?
 
   // Timestamps
-  createdAt         DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([compromisoId])
   @@map("pagos_terreno")
@@ -922,29 +924,29 @@ model OtroIngreso {
   updatedAt   DateTime @updatedAt
   createdById String
 
-  project     Project  @relation(fields: [projectId], references: [id])
-  createdBy   User     @relation("OtroIngresoCreatedBy", fields: [createdById], references: [id])
+  project   Project @relation(fields: [projectId], references: [id])
+  createdBy User    @relation("OtroIngresoCreatedBy", fields: [createdById], references: [id])
 
   @@index([projectId, fecha])
   @@map("otros_ingresos")
 }
 
 model Expense {
-  id          String          @id @default(uuid())
-  amount      Decimal         @db.Decimal(12, 2)
-  description String?
-  date        DateTime
-  projectId   String
-  categoryId  String
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  createdById String
-  corteId     String?         @map("corte_id")
+  id               String          @id @default(uuid())
+  amount           Decimal         @db.Decimal(12, 2)
+  description      String?
+  date             DateTime
+  projectId        String
+  categoryId       String
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  createdById      String
+  corteId          String?         @map("corte_id")
   // Se le descuenta al dueño en el próximo corte del proyecto (comisiones,
   // gastos de obra que salen de su dinero). Mientras no tenga corte, el
   // asistente lo propone; al generarlo se LIGA a ese corte, no se duplica.
   // Los gastos migrados quedan en false: si no, el corte descontaría años.
-  descontarEnCorte Boolean    @default(false) @map("descontar_en_corte")
+  descontarEnCorte Boolean         @default(false) @map("descontar_en_corte")
   // La devolución al cliente que este gasto registra, cuando se creó al
   // cancelar un contrato. Una devolución con su gasto ligado deja de contar
   // como ingreso negativo (ver ingresoReal.ts): así la salida se resta UNA
@@ -953,23 +955,55 @@ model Expense {
   // A quién se le entregó el dinero (p. ej. el asesor que cobra la
   // comisión). Los asesores no son usuarios del sistema: va como texto.
   beneficiario     String?
-  pagoDevolucionId String?    @unique @map("pago_devolucion_id")
-  pagoDevolucion   Payment?   @relation("GastoDeDevolucion", fields: [pagoDevolucionId], references: [id])
-  corte       Corte?          @relation(fields: [corteId], references: [id])
-  project     Project         @relation(fields: [projectId], references: [id])
-  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
-  createdBy   User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  pagoDevolucionId String?         @unique @map("pago_devolucion_id")
+  pagoDevolucion   Payment?        @relation("GastoDeDevolucion", fields: [pagoDevolucionId], references: [id])
+  corte            Corte?          @relation(fields: [corteId], references: [id])
+  project          Project         @relation(fields: [projectId], references: [id])
+  category         ExpenseCategory @relation(fields: [categoryId], references: [id])
+  createdBy        User            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  // Abono a un pago con total fijo del proyecto (la tierra, los permisos).
+  // El avance se calcula sumando sus gastos; ver services/lib/compromisos.ts.
+  compromisoId     String?         @map("compromiso_id")
+  compromiso       CompromisoPago? @relation(fields: [compromisoId], references: [id], onDelete: Restrict)
+  // Por qué este abono hizo que se pagara más que el total del compromiso.
+  motivoExceso     String?         @map("motivo_exceso")
+
+  @@index([compromisoId])
+}
+
+// Pago con total fijo de un proyecto que se cubre en abonos (tierra,
+// lotificación, permisos municipales). Lo configura el admin; los abonos son
+// gastos normales ligados con Expense.compromisoId, así que no se cuentan
+// dos veces en el informe ni en el dashboard.
+model CompromisoPago {
+  id           String    @id @default(uuid())
+  projectId    String    @map("project_id")
+  nombre       String
+  montoTotal   Decimal   @map("monto_total") @db.Decimal(12, 2)
+  beneficiario String?
+  notas        String?
+  // Cerrado: ya no recibe abonos nuevos, pero conserva su barra.
+  cerrado      Boolean   @default(false)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  createdById  String    @map("created_by_id")
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdBy    User      @relation("CompromisoCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  abonos       Expense[]
+
+  @@index([projectId])
+  @@map("compromisos_pago")
 }
 
 model EstadoCuentaLog {
-  id             String   @id @default(uuid())
-  folio          String   @unique
-  contractId     String
-  clientId       String
-  generatedAt    DateTime @default(now())
-  generatedByIp  String?
-  contentHash    String
-  contract       Contract @relation(fields: [contractId], references: [id])
+  id            String   @id @default(uuid())
+  folio         String   @unique
+  contractId    String
+  clientId      String
+  generatedAt   DateTime @default(now())
+  generatedByIp String?
+  contentHash   String
+  contract      Contract @relation(fields: [contractId], references: [id])
 
   @@map("estado_cuenta_logs")
 }
@@ -997,7 +1031,7 @@ model Notification {
   relatedEntity   String?
   relatedEntityId String?
   audience        NotificationAudience @default(ADMIN)
-  clientId        String?              // solo para audience=CLIENT
+  clientId        String? // solo para audience=CLIENT
   read            Boolean              @default(false)
   createdAt       DateTime             @default(now())
 
@@ -1027,19 +1061,19 @@ model RateLimitBucket {
 // Una fila POR CAMPO, no por edición, para poder responder "¿por qué cambió la
 // mensualidad?" sin desenterrar un blob.
 model CambioContrato {
-  id            String   @id @default(uuid())
-  contractId    String   @map("contract_id")
-  contract      Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
-  userId        String   @map("user_id")
-  user          User     @relation(fields: [userId], references: [id])
+  id         String   @id @default(uuid())
+  contractId String   @map("contract_id")
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id])
 
   campo         String
-  valorAnterior String?  @map("valor_anterior")
-  valorNuevo    String?  @map("valor_nuevo")
+  valorAnterior String? @map("valor_anterior")
+  valorNuevo    String? @map("valor_nuevo")
   // Obligatorio: editar dinero sin explicar por qué es lo que nos trajo aquí.
   motivo        String
 
-  createdAt     DateTime @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([contractId])
   @@map("cambios_contrato")
@@ -1053,18 +1087,18 @@ model CambioContrato {
 // el trato firmado no cambia. Por eso no se deriva de los lotes como sí se
 // deriva el valor total que muestra la tarjeta.
 model AcuerdoReparto {
-  id                String   @id @default(uuid())
-  projectId         String   @unique @map("project_id")
-  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id        String  @id @default(uuid())
+  projectId String  @unique @map("project_id")
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  porcentajeDueno   Float    @map("porcentaje_dueno")
-  porcentajeCentral Float    @map("porcentaje_central")
-  valorBase         Float    @map("valor_base")
+  porcentajeDueno   Float   @map("porcentaje_dueno")
+  porcentajeCentral Float   @map("porcentaje_central")
+  valorBase         Float   @map("valor_base")
   // Con quién y en qué términos se pactó. Texto libre.
   nota              String?
 
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("acuerdos_reparto")
 }
