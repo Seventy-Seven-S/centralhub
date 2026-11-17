@@ -26,3 +26,12 @@ export function textoDelAvance(a: Avance): string {
 export function rebasa(falta: number, monto: number): boolean {
   return Math.round(monto * 100) > Math.round(falta * 100);
 }
+
+/**
+ * Al editar un compromiso, el motivo se pide solo si el total BAJA y queda por
+ * debajo de lo ya pagado. El formulario manda el total aunque solo se corrija
+ * el nombre: un compromiso ya excedido no debe pedir motivo por eso.
+ */
+export function pideMotivoNuevoTotal(a: { actual: number; nuevo: number; pagado: number }): boolean {
+  return a.nuevo > 0 && a.nuevo < a.actual && a.nuevo < a.pagado;
+}

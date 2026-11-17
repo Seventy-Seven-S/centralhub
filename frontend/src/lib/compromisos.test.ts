@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { textoDelAvance, rebasa } from './compromisos';
+import { textoDelAvance, rebasa, pideMotivoNuevoTotal } from './compromisos';
 
 describe('textoDelAvance', () => {
   it('en curso: pagado, total, porcentaje y lo que falta', () => {
@@ -26,4 +26,15 @@ describe('textoDelAvance', () => {
 describe('rebasa', () => {
   it('pagar más de lo que falta rebasa', () => expect(rebasa(100, 150)).toBe(true));
   it('pagar justo lo que falta no rebasa', () => expect(rebasa(100, 100)).toBe(false));
+});
+
+describe('pideMotivoNuevoTotal', () => {
+  it('bajar el total por debajo de lo pagado lo pide', () =>
+    expect(pideMotivoNuevoTotal({ actual: 1000, nuevo: 500, pagado: 600 })).toBe(true));
+  it('dejar el mismo total en un compromiso excedido no lo pide', () =>
+    expect(pideMotivoNuevoTotal({ actual: 1000, nuevo: 1000, pagado: 1020 })).toBe(false));
+  it('subir el total aunque siga por debajo de lo pagado no lo pide', () =>
+    expect(pideMotivoNuevoTotal({ actual: 1000, nuevo: 1010, pagado: 1020 })).toBe(false));
+  it('bajarlo sin quedar por debajo de lo pagado no lo pide', () =>
+    expect(pideMotivoNuevoTotal({ actual: 1000, nuevo: 800, pagado: 600 })).toBe(false));
 });

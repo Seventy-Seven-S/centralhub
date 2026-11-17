@@ -9,7 +9,7 @@ import {
   useCompromisos, useCrearCompromiso, useEditarCompromiso, useBorrarCompromiso,
   type Compromiso,
 } from '@/hooks/useGastos';
-import { textoDelAvance, pesos } from '@/lib/compromisos';
+import { textoDelAvance, pesos, pideMotivoNuevoTotal } from '@/lib/compromisos';
 import { InputMoneda } from '@/components/ui/InputMoneda';
 import type { ErrorApi } from '@/lib/errorApi';
 
@@ -108,7 +108,7 @@ function CompromisoModal({ projectId, compromiso, onClose }: { projectId: string
   const [error, setError] = useState('');
   const total = Number(form.montoTotal);
   // Bajar el total por debajo de lo ya pagado deja un excedente: se pide por qué.
-  const pideMotivo = !!compromiso && total > 0 && total < compromiso.pagado;
+  const pideMotivo = !!compromiso && pideMotivoNuevoTotal({ actual: compromiso.montoTotal, nuevo: total, pagado: compromiso.pagado });
   const pendiente = crear.isPending || editar.isPending;
 
   async function guardar(e: React.FormEvent) {

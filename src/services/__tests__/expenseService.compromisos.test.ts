@@ -82,6 +82,18 @@ describe('editar un gasto ligado', () => {
     expect(mocks.prisma.expense.update.mock.calls[0][0].data.compromisoId).toBeNull();
   });
 
+  it('si el abono corregido ya no se pasa, el motivo viejo se borra', async () => {
+    mocks.prisma.expense.findUnique.mockResolvedValue({ ...LIGADO, amount: '150.00', motivoExceso: 'Intereses' });
+    await expenseService.updateExpense('g-1', { amount: 100 });
+    expect(mocks.prisma.expense.update.mock.calls[0][0].data.motivoExceso).toBeNull();
+  });
+
+  it('al crear sin pasarse no guarda un motivo aunque venga', async () => {
+    mocks.prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: '0' } });
+    await expenseService.createExpense({ ...NUEVO, motivoExceso: 'Por si acaso' }, 'u-1');
+    expect(mocks.prisma.expense.create.mock.calls[0][0].data.motivoExceso).toBeNull();
+  });
+
   it('ligarlo a un compromiso cerrado se rechaza', async () => {
     mocks.prisma.expense.findUnique.mockResolvedValue({ ...LIGADO, compromisoId: null });
     mocks.prisma.compromisoPago.findUnique.mockResolvedValue({ ...TIERRA, cerrado: true });

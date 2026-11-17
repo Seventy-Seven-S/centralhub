@@ -59,6 +59,20 @@ describe('editarCompromiso', () => {
     expect(data.notas.startsWith(`${hoy}: total bajó de $1,000,000.00 a $500,000.00 — Descuento del dueño`)).toBe(true);
   });
 
+  it('editar solo el nombre de un compromiso ya excedido no pide motivo ni anota nada', async () => {
+    mocks.prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: '1020000.00' } });
+    await editarCompromiso('c-1', { nombre: 'Tierra norte', montoTotal: 1000000 });
+    const { data } = mocks.prisma.compromisoPago.update.mock.calls[0][0];
+    expect(data.nombre).toBe('Tierra norte');
+    expect(data.notas).toBeNull();
+  });
+
+  it('subir el total aunque siga por debajo de lo pagado no pide motivo', async () => {
+    mocks.prisma.expense.aggregate.mockResolvedValue({ _sum: { amount: '1020000.00' } });
+    await editarCompromiso('c-1', { montoTotal: 1010000 });
+    expect(mocks.prisma.compromisoPago.update.mock.calls[0][0].data.montoTotal).toBe(1010000);
+  });
+
   it('subir el total no pide motivo', async () => {
     await editarCompromiso('c-1', { montoTotal: 1200000 });
     expect(mocks.prisma.compromisoPago.update.mock.calls[0][0].data.montoTotal).toBe(1200000);

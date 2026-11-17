@@ -67,12 +67,16 @@ export async function editarCompromiso(
   if (d.montoTotal !== undefined) {
     montoTotal = round2(Number(d.montoTotal));
     if (!(montoTotal > 0)) throw new ApiError(400, 'El total del compromiso debe ser mayor a cero');
-    const suma = await prisma.expense.aggregate({ where: { compromisoId: id }, _sum: { amount: true } });
-    const pagado = round2(Number(suma._sum.amount ?? 0));
-    const error = revisarNuevoTotal({ nuevoTotal: montoTotal, pagado, motivo: d.motivo });
+    // Solo cuenta si el total BAJA: el formulario manda el total aunque solo
+    // se corrija el nombre, y un compromiso ya excedido no debe pedir motivo
+    // ni anotar "bajó de $X a $X" por eso.
+    const baja = montoTotal < round2(Number(actual.montoTotal));
+    const suma = baja ? await prisma.expense.aggregate({ where: { compromisoId: id }, _sum: { amount: true } }) : null;
+    const pagado = round2(Number(suma?._sum.amount ?? 0));
+    const error = baja ? revisarNuevoTotal({ nuevoTotal: montoTotal, pagado, motivo: d.motivo }) : null;
     if (error) throw new ApiError(400, error);
     // Un excedente nunca queda sin explicación: el motivo se anota con la fecha.
-    if (montoTotal < pagado) {
+    if (baja && montoTotal < pagado) {
       const linea = `${new Date().toISOString().slice(0, 10)}: total bajó de ${pesos(Number(actual.montoTotal))} a ${pesos(montoTotal)} — ${d.motivo!.trim()}`;
       notas = [linea, notas].filter(Boolean).join('\n');
     }

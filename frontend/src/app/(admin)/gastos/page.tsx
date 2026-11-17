@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import ChipResumen from '@/components/ui/ChipResumen';
 import { resumirGastosPorCategoria, filtrarPorCategoria, resumirGastosPorProyecto, filtrarPorProyecto } from '@/lib/gastos';
 import {
@@ -108,6 +109,7 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
     || form.compromisoId !== (expense.compromisoId ?? '');
   const pideMotivo = !!compromiso && cambiaLoQueAbona && Number(form.amount) > 0 && rebasa(falta, Number(form.amount));
   const { data: beneficiarios = [] } = useBeneficiarios();
+  const queryClient = useQueryClient();
   // Ya liquidado en un corte: el dueño firmó ese monto, no se toca.
   const enCorte = !!expense?.corteId;
   const sinCortes = !!projects.find(p => p.id === form.projectId)?.sinCortes;
@@ -165,6 +167,9 @@ function ExpenseModal({ expense, projectId, categories, projects, onClose }: Exp
       onClose();
     } catch (caught) {
       const err = caught as ErrorApi;
+      // Otro usuario pudo abonar mientras tanto: con las cifras frescas
+      // aparece el campo de motivo si ahora sí hace falta.
+      if (form.compromisoId) queryClient.invalidateQueries({ queryKey: ['compromisos', form.projectId] });
       setError(err?.response?.data?.message ?? 'Error al guardar el gasto');
     }
   }

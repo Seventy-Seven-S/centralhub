@@ -76,9 +76,9 @@ export class ExpenseService {
     if (!category) throw new Error('Categoría no encontrada');
 
     const compromisoId = data.compromisoId || null;
-    if (compromisoId) {
-      await this.revisarLigaAlCompromiso({ projectId: data.projectId, monto: Number(data.amount) }, compromisoId, data.motivoExceso);
-    }
+    const excede = compromisoId
+      ? await this.revisarLigaAlCompromiso({ projectId: data.projectId, monto: Number(data.amount) }, compromisoId, data.motivoExceso)
+      : false;
 
     return prisma.expense.create({
       data: {
@@ -91,7 +91,8 @@ export class ExpenseService {
         descontarEnCorte: data.descontarEnCorte === true && !project.sinCortes,
         beneficiario: data.beneficiario?.trim() || null,
         compromisoId,
-        motivoExceso: compromisoId ? data.motivoExceso?.trim() || null : null,
+        // El motivo solo se guarda si de verdad se pagó de más.
+        motivoExceso: excede ? data.motivoExceso!.trim() : null,
         createdById: userId,
       },
       include: {
@@ -191,8 +192,9 @@ export class ExpenseService {
     // pedir un motivo, aunque el compromiso ya esté cerrado o excedido.
     const compromisoId = data.compromisoId !== undefined ? data.compromisoId || null : expense.compromisoId;
     const cambiaCompromiso = compromisoId !== expense.compromisoId;
+    let excede: boolean | null = null; // null: no se revisó, el motivo se queda como está
     if (compromisoId && (cambiaMonto || cambiaCompromiso)) {
-      await this.revisarLigaAlCompromiso(
+      excede = await this.revisarLigaAlCompromiso(
         { id: expense.id, projectId: expense.projectId, monto: Number(data.amount ?? expense.amount), compromisoAnterior: expense.compromisoId },
         compromisoId,
         data.motivoExceso,
@@ -209,8 +211,9 @@ export class ExpenseService {
         ...(data.descontarEnCorte !== undefined && { descontarEnCorte: data.descontarEnCorte === true }),
         ...(data.beneficiario !== undefined && { beneficiario: data.beneficiario?.trim() || null }),
         ...(cambiaCompromiso && { compromisoId }),
+        // Sin compromiso, o si ya no se pasa del total, el motivo viejo sobra.
         ...(!compromisoId ? (cambiaCompromiso && { motivoExceso: null })
-          : data.motivoExceso !== undefined && { motivoExceso: data.motivoExceso?.trim() || null }),
+          : excede !== null && { motivoExceso: excede ? data.motivoExceso!.trim() : null }),
       },
       include: {
         project:  { select: { id: true, code: true, name: true } },
@@ -223,12 +226,13 @@ export class ExpenseService {
    * Un abono solo puede ir a un compromiso de su mismo proyecto, que siga
    * abierto (si es nuevo para este gasto) y, si rebasa el total, con motivo.
    * "Los demás" excluye al propio gasto: al editarlo no se cuenta dos veces.
+   * Devuelve si el abono se pasa del total (y por lo tanto trae motivo).
    */
   private async revisarLigaAlCompromiso(
     gasto: { id?: string; projectId: string; monto: number; compromisoAnterior?: string | null },
     compromisoId: string,
     motivo?: string | null,
-  ) {
+  ): Promise<boolean> {
     const compromiso = await prisma.compromisoPago.findUnique({ where: { id: compromisoId } });
     if (!compromiso) throw new Error('Compromiso no encontrado');
     if (compromiso.projectId !== gasto.projectId) throw new Error('El compromiso es de otro proyecto');
@@ -239,13 +243,11 @@ export class ExpenseService {
       where: { compromisoId, ...(gasto.id && { id: { not: gasto.id } }) },
       _sum: { amount: true },
     });
-    const error = revisarAbono({
-      montoTotal: compromiso.montoTotal.toString(),
-      pagadoDeLosDemas: round2(Number(suma._sum.amount ?? 0)),
-      monto: gasto.monto,
-      motivo,
-    });
+    const pagadoDeLosDemas = round2(Number(suma._sum.amount ?? 0));
+    const error = revisarAbono({ montoTotal: compromiso.montoTotal.toString(), pagadoDeLosDemas, monto: gasto.monto, motivo });
     if (error) throw new Error(error);
+    // ¿Se pasa del total? Entonces trae motivo (si no, revisarAbono ya falló).
+    return round2(pagadoDeLosDemas + gasto.monto) > round2(Number(compromiso.montoTotal));
   }
 
   /** Nombres a los que ya se les ha pagado, los más frecuentes primero (para sugerirlos al capturar). */
