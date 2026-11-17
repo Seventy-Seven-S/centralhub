@@ -1,6 +1,8 @@
 // src/services/expense.service.ts
 import { PrismaClient } from '@prisma/client';
 import { whereGastoVisible } from './lib/proyectosOcultos';
+import { revisarAbono } from './lib/compromisos';
+import { round2 } from '../utils/money';
 import {
   CreateExpenseCategoryDto,
   UpdateExpenseCategoryDto,
@@ -10,6 +12,8 @@ import {
 } from '../types/expense.types';
 
 const prisma = new PrismaClient();
+
+const INCLUDE_COMPROMISO = { compromiso: { select: { id: true, nombre: true } } } as const;
 
 export class ExpenseService {
 
@@ -71,6 +75,11 @@ export class ExpenseService {
     const category = await prisma.expenseCategory.findUnique({ where: { id: data.categoryId } });
     if (!category) throw new Error('Categoría no encontrada');
 
+    const compromisoId = data.compromisoId || null;
+    if (compromisoId) {
+      await this.revisarLigaAlCompromiso({ projectId: data.projectId, monto: Number(data.amount) }, compromisoId, data.motivoExceso);
+    }
+
     return prisma.expense.create({
       data: {
         amount:      data.amount,
@@ -81,6 +90,8 @@ export class ExpenseService {
         // En un proyecto sin cortes no hay corte que lo descuente.
         descontarEnCorte: data.descontarEnCorte === true && !project.sinCortes,
         beneficiario: data.beneficiario?.trim() || null,
+        compromisoId,
+        motivoExceso: compromisoId ? data.motivoExceso?.trim() || null : null,
         createdById: userId,
       },
       include: {
@@ -135,6 +146,7 @@ export class ExpenseService {
         project:   { select: { id: true, code: true, name: true } },
         category:  { select: { id: true, name: true } },
         createdBy: { select: { id: true, firstName: true, lastName: true } },
+        ...INCLUDE_COMPROMISO,
       },
       orderBy: { date: 'desc' },
     });
@@ -147,6 +159,7 @@ export class ExpenseService {
         project:   { select: { id: true, code: true, name: true } },
         category:  { select: { id: true, name: true } },
         createdBy: { select: { id: true, firstName: true, lastName: true } },
+        ...INCLUDE_COMPROMISO,
       },
     });
     if (!expense) throw new Error('Gasto no encontrado');
@@ -173,6 +186,19 @@ export class ExpenseService {
       if (!category) throw new Error('Categoría no encontrada');
     }
 
+    // El compromiso y su total solo se revisan si cambia lo que abona: el
+    // monto o el compromiso. Corregir una fecha o una descripción no debe
+    // pedir un motivo, aunque el compromiso ya esté cerrado o excedido.
+    const compromisoId = data.compromisoId !== undefined ? data.compromisoId || null : expense.compromisoId;
+    const cambiaCompromiso = compromisoId !== expense.compromisoId;
+    if (compromisoId && (cambiaMonto || cambiaCompromiso)) {
+      await this.revisarLigaAlCompromiso(
+        { id: expense.id, projectId: expense.projectId, monto: Number(data.amount ?? expense.amount), compromisoAnterior: expense.compromisoId },
+        compromisoId,
+        data.motivoExceso,
+      );
+    }
+
     return prisma.expense.update({
       where: { id },
       data: {
@@ -182,12 +208,44 @@ export class ExpenseService {
         ...(data.categoryId  !== undefined && { categoryId:  data.categoryId }),
         ...(data.descontarEnCorte !== undefined && { descontarEnCorte: data.descontarEnCorte === true }),
         ...(data.beneficiario !== undefined && { beneficiario: data.beneficiario?.trim() || null }),
+        ...(cambiaCompromiso && { compromisoId }),
+        ...(!compromisoId ? (cambiaCompromiso && { motivoExceso: null })
+          : data.motivoExceso !== undefined && { motivoExceso: data.motivoExceso?.trim() || null }),
       },
       include: {
         project:  { select: { id: true, code: true, name: true } },
         category: { select: { id: true, name: true } },
       },
     });
+  }
+
+  /**
+   * Un abono solo puede ir a un compromiso de su mismo proyecto, que siga
+   * abierto (si es nuevo para este gasto) y, si rebasa el total, con motivo.
+   * "Los demás" excluye al propio gasto: al editarlo no se cuenta dos veces.
+   */
+  private async revisarLigaAlCompromiso(
+    gasto: { id?: string; projectId: string; monto: number; compromisoAnterior?: string | null },
+    compromisoId: string,
+    motivo?: string | null,
+  ) {
+    const compromiso = await prisma.compromisoPago.findUnique({ where: { id: compromisoId } });
+    if (!compromiso) throw new Error('Compromiso no encontrado');
+    if (compromiso.projectId !== gasto.projectId) throw new Error('El compromiso es de otro proyecto');
+    if (compromiso.cerrado && gasto.compromisoAnterior !== compromisoId) {
+      throw new Error('El compromiso está cerrado; ya no recibe abonos');
+    }
+    const suma = await prisma.expense.aggregate({
+      where: { compromisoId, ...(gasto.id && { id: { not: gasto.id } }) },
+      _sum: { amount: true },
+    });
+    const error = revisarAbono({
+      montoTotal: compromiso.montoTotal.toString(),
+      pagadoDeLosDemas: round2(Number(suma._sum.amount ?? 0)),
+      monto: gasto.monto,
+      motivo,
+    });
+    if (error) throw new Error(error);
   }
 
   /** Nombres a los que ya se les ha pagado, los más frecuentes primero (para sugerirlos al capturar). */

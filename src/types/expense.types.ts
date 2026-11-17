@@ -16,6 +16,10 @@ export interface CreateExpenseDto {
   categoryId: string;
   descontarEnCorte?: boolean;
   beneficiario?: string | null;
+  /** Compromiso de pago al que abona este gasto (opcional). */
+  compromisoId?: string | null;
+  /** Obligatorio solo si el abono hace que se pague más que el total. */
+  motivoExceso?: string | null;
 }
 
 export interface UpdateExpenseDto {
@@ -25,6 +29,8 @@ export interface UpdateExpenseDto {
   categoryId?: string;
   descontarEnCorte?: boolean;
   beneficiario?: string | null;
+  compromisoId?: string | null;
+  motivoExceso?: string | null;
 }
 
 export interface ExpenseFilters {
