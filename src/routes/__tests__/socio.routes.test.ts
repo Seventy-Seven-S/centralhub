@@ -45,6 +45,7 @@ const PERMITIDAS: Record<string, 'proyecto' | 'libre'> = {
   'GET expenses /categories': 'libre',
   'GET expenses /project/:projectId/summary': 'proyecto',
   'GET expenses /project/:projectId': 'proyecto',
+  'GET expenses /project/:projectId/compromisos': 'proyecto',
   'GET payments /': 'proyecto',
   'GET dashboard /summary': 'proyecto',
   'GET informes /proyecto/:projectId': 'proyecto',

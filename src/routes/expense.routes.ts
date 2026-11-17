@@ -1,6 +1,7 @@
 // src/routes/expense.routes.ts
 import { Router } from 'express';
 import expenseController from '../controllers/expense.controller';
+import * as compromisos from '../controllers/compromiso.controller';
 import { authenticate, authorize } from '../middlewares/auth';
 import { soloProyectoDelSocio } from '../middlewares/alcanceProyectos';
 
@@ -20,6 +21,7 @@ const lecturaConSocio = [authorize('ADMIN', 'MANAGER', 'SOCIO'), soloProyectoDel
 router.get('/categories',                 authorize('ADMIN', 'MANAGER', 'SOCIO'), expenseController.getAllCategories);
 router.get('/project/:projectId/summary', ...lecturaConSocio, expenseController.getProjectExpenseSummary);
 router.get('/project/:projectId',         ...lecturaConSocio, expenseController.getExpensesByProject);
+router.get('/project/:projectId/compromisos', ...lecturaConSocio, compromisos.listar);
 
 router.use(authorize('ADMIN', 'MANAGER'));
 
@@ -27,6 +29,13 @@ router.use(authorize('ADMIN', 'MANAGER'));
 router.post('/categories',       expenseController.createCategory);
 router.put('/categories/:id',    expenseController.updateCategory);
 router.delete('/categories/:id', expenseController.deleteCategory);
+
+// ── Compromisos de pago ──────────────────────────────────────────────────────
+// Los configura solo el admin; el encargado liga sus gastos a ellos al
+// capturarlos. Van antes de "/:id" para que Express no los tome por un gasto.
+router.post('/compromisos',       authorize('ADMIN'), compromisos.crear);
+router.put('/compromisos/:id',    authorize('ADMIN'), compromisos.editar);
+router.delete('/compromisos/:id', authorize('ADMIN'), compromisos.borrar);
 
 // ── Expenses ─────────────────────────────────────────────────────────────────
 router.post('/',                               expenseController.createExpense);
