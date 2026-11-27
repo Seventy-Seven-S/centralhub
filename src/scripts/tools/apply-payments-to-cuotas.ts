@@ -102,9 +102,10 @@ async function procesarContrato(
   excludeToday:   boolean,
   dryRun:         boolean,
 ): Promise<{ pagadas: number; parciales: number; downgrades: number; balanceAntes: number | null; balanceDespues: number | null }> {
-  const tipos: Array<'INSTALLMENT' | 'EXTRA_PAYMENT'> = includeExtra
-    ? ['INSTALLMENT', 'EXTRA_PAYMENT']
-    : ['INSTALLMENT'];
+  // El abono de un traspaso cubre cuotas siempre (ver TIPOS_QUE_CUBREN_CUOTAS).
+  const tipos: Array<'INSTALLMENT' | 'EXTRA_PAYMENT' | 'TRASPASO_ENTRADA'> = includeExtra
+    ? ['INSTALLMENT', 'EXTRA_PAYMENT', 'TRASPASO_ENTRADA']
+    : ['INSTALLMENT', 'TRASPASO_ENTRADA'];
 
   const inicioHoy = new Date();
   inicioHoy.setHours(0, 0, 0, 0);

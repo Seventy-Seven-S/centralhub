@@ -47,6 +47,20 @@ describe('forzarRecalculo', () => {
     expect(r.balanceDespues).toBe(262500);
   });
 
+  // Caso real V163: lo que se le respetó de V218 entró como abono de traspaso.
+  // Si el recálculo lo ignora, rearmar el calendario borra ese dinero de sus
+  // cuotas y le regresa el saldo.
+  it('el abono de un traspaso sigue cubriendo cuotas al rearmar el calendario', async () => {
+    const pagos = [{ amount: 61567, paymentDate: new Date('2026-11-13T00:00:00Z'), paymentType: 'TRASPASO_ENTRADA' }];
+    mocks.prisma.payment.findMany.mockImplementation(async ({ where }: any) =>
+      pagos.filter(p => !where?.paymentType?.in || where.paymentType.in.includes(p.paymentType)));
+    const r = await editarDatosDelContrato(
+      'c1', { motivo: 'Rearmar el calendario con el abono del traspaso' },
+      'u1', { dryRun: true, forzarRecalculo: true },
+    );
+    expect(r.balanceDespues).toBe(262500 - 61567);
+  });
+
   it('sin la opción, una edición vacía se sigue rechazando', async () => {
     await expect(
       editarDatosDelContrato('c1', { motivo: 'No cambia nada en absoluto' }, 'u1', { dryRun: true }),

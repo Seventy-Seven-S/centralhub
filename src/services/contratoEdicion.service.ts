@@ -4,10 +4,10 @@
 // registrado, porque dejaría cuotas y balance sin recalcular. Este servicio es
 // la contraparte legítima: cambia el dato Y rehace todo lo que depende de él,
 // en una sola transacción, dejando rastro de quién y por qué.
-import { PrismaClient, CuotaStatus, ContractStatus, Prisma } from '@prisma/client';
+import { PrismaClient, CuotaStatus, ContractStatus } from '@prisma/client';
 import { prisma as prismaGlobal } from '../config/database';
 import { buildCuotaRows } from './lib/cuotaSchedule';
-import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario } from './lib/recomponerCuotas';
+import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario, TIPOS_QUE_CUBREN_CUOTAS } from './lib/recomponerCuotas';
 import {
   validarEdicion, camposQueCambian, montosDeCuotas, inicioDesdeMes, mensualidadPara,
   DatosActuales, Edicion,
@@ -30,7 +30,6 @@ export interface ResultadoEdicion {
   cuotasGeneradas: number;
 }
 
-const TIPOS_QUE_CUBREN_CUOTAS: Prisma.EnumPaymentTypeFilter['in'] = ['INSTALLMENT', 'EXTRA_PAYMENT'];
 
 /**
  * Aplica la edición. `dryRun` calcula y devuelve el resultado sin escribir —

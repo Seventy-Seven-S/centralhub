@@ -12,7 +12,7 @@
 //
 // Casos del documento "Casos por aclarar" de las secretarias.
 import { PrismaClient, CuotaStatus, ContractStatus, Prisma } from '@prisma/client';
-import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario, PagoAplicable } from '../../services/lib/recomponerCuotas';
+import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario, TIPOS_QUE_CUBREN_CUOTAS, PagoAplicable } from '../../services/lib/recomponerCuotas';
 import { round2 } from '../../utils/money';
 
 const prisma = new PrismaClient();
@@ -43,7 +43,6 @@ const CORRECCIONES: Correccion[] = [
 
 // Los tipos que alimentan el calendario. El enganche queda fuera: las cuotas
 // solo cubren la parte financiada.
-const TIPOS_QUE_CUBREN_CUOTAS: Prisma.EnumPaymentTypeFilter['in'] = ['INSTALLMENT', 'EXTRA_PAYMENT'];
 
 const pesos = (n: number) => `$${n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

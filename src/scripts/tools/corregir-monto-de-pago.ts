@@ -19,7 +19,7 @@
 //   npx tsx src/scripts/tools/corregir-monto-de-pago.ts B007 2026-10-17 6000 3000            (dry-run)
 //   npx tsx src/scripts/tools/corregir-monto-de-pago.ts B007 2026-10-17 6000 3000 --aplicar
 import { PrismaClient, CuotaStatus, ContractStatus } from '@prisma/client';
-import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario } from '../../services/lib/recomponerCuotas';
+import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario, TIPOS_QUE_CUBREN_CUOTAS } from '../../services/lib/recomponerCuotas';
 import { round2 } from '../../utils/money';
 
 const prisma = new PrismaClient();
@@ -64,7 +64,7 @@ async function main() {
   });
   const vencimientos = new Map(filas.map(f => [f.id, f.fechaVencimiento]));
   const pagos = (await prisma.payment.findMany({
-    where: { contractId: c.id, status: 'CONFIRMED', paymentType: { in: ['INSTALLMENT', 'EXTRA_PAYMENT'] } },
+    where: { contractId: c.id, status: 'CONFIRMED', paymentType: { in: TIPOS_QUE_CUBREN_CUOTAS } },
     orderBy: { paymentDate: 'asc' }, select: { id: true, amount: true, paymentDate: true },
   })).map(p => (p.id === pago.id ? { ...p, amount: bien } : p));
   const r = recomponerCuotas(pagos, filas as CuotaEnCalendario[]);

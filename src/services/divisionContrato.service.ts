@@ -4,11 +4,11 @@
 // La operación entera va en UNA transacción: o quedan los dos contratos bien,
 // o no cambia nada. Partir un contrato a medias dejaría dinero sin dueño.
 import { randomUUID } from 'crypto';
-import { PrismaClient, ContractStatus, CuotaStatus, PaymentStatus, Prisma } from '@prisma/client';
+import { PrismaClient, ContractStatus, CuotaStatus, PaymentStatus } from '@prisma/client';
 import { prisma as prismaGlobal } from '../config/database';
 import contractService from './contract.service';
 import { buildCuotaRows } from './lib/cuotaSchedule';
-import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario } from './lib/recomponerCuotas';
+import { recomponerCuotas, estadoDelContrato, CuotaEnCalendario, TIPOS_QUE_CUBREN_CUOTAS } from './lib/recomponerCuotas';
 import { montosDeCuotas } from './lib/edicionContrato';
 import {
   validarDivision, componerDivision, repartoSugerido, repartirPagos,
@@ -18,7 +18,6 @@ import { round2 } from '../utils/money';
 
 const prisma: PrismaClient = prismaGlobal as PrismaClient;
 
-const TIPOS_QUE_CUBREN_CUOTAS: Prisma.EnumPaymentTypeFilter['in'] = ['INSTALLMENT', 'EXTRA_PAYMENT'];
 
 async function leerContrato(contractId: string) {
   const c = await prisma.contract.findUnique({

@@ -9,6 +9,14 @@
 import { aplicarPagoACuotas } from './pagoCuotas';
 import { round2 } from '../../utils/money';
 
+// Qué pagos van a las cuotas cuando se rearma un calendario. El enganche no
+// (va aparte del financiado) ni las devoluciones. El abono de un traspaso sí:
+// es dinero que el cliente ya pagó en otro contrato y se le respetó en este;
+// si se dejara fuera, rearmar el calendario lo borraría de sus cuotas y le
+// regresaría el saldo. Una sola lista para todos los recálculos.
+export const TIPOS_QUE_CUBREN_CUOTAS: Array<'INSTALLMENT' | 'EXTRA_PAYMENT' | 'TRASPASO_ENTRADA'> =
+  ['INSTALLMENT', 'EXTRA_PAYMENT', 'TRASPASO_ENTRADA'];
+
 export type EstadoCuota = 'PENDIENTE' | 'PAGADA';
 
 export interface CuotaEnCalendario {
