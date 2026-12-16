@@ -12,6 +12,7 @@ import { logger } from '../utils/logger';
 import { round2 } from '../utils/money';
 import { whereGastoVisible, wherePagoVisible } from './lib/proyectosOcultos';
 import { crearReciboLog, enviarYRegistrarRecibo } from './reciboLog.service';
+import { formatLotesLabel } from './lib/loteLabel';
 
 import { buildReciboFolio } from '../utils/reciboFolio';
 
@@ -221,14 +222,14 @@ export class PaymentService {
     // aquí (bug, BD caída) nunca debe tumbar un pago ya guardado —
     // crearReciboLog está diseñado para no lanzar nunca (ver
     // reciboLog.service.ts), devuelve null si algo sale mal.
-    const lote = contract.lots?.[0]?.lot;
+    const loteLabel = formatLotesLabel(contract.lots);
     const reciboId = await crearReciboLog({
       paymentId:      created.id,
       folio:          buildReciboFolio(contract.codigoLegado ?? contract.contractNumber, primera?.numeroCuota ?? 0, contract.installmentCount ?? 0),
       clienteNombre:  `${contract.client.firstName} ${contract.client.lastName}`,
       codigoLegado:   contract.codigoLegado,
       proyecto:       contract.project.name,
-      loteLabel:      lote ? `M${lote.manzana} L-${lote.lotNumber}` : null,
+      loteLabel,
       numeroCuota:    primera?.numeroCuota ?? 0,
       mes:            primera?.mes ?? '',
       plazoTotal:     contract.installmentCount ?? 0,
@@ -252,7 +253,7 @@ export class PaymentService {
         folio:          buildReciboFolio(contract.codigoLegado ?? contract.contractNumber, primera?.numeroCuota ?? 0, contract.installmentCount ?? 0),
         clienteNombre:  `${contract.client.firstName} ${contract.client.lastName}`,
         proyecto:       contract.project.name,
-        loteLabel:      lote ? `M${lote.manzana} L-${lote.lotNumber}` : null,
+        loteLabel,
         numeroCuota:    primera?.numeroCuota ?? 0,
         plazoTotal:     contract.installmentCount ?? 0,
         mes:            primera?.mes ?? '',

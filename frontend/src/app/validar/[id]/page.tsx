@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
+import { etiquetaLote } from '@/lib/etiquetaLote';
 
 // Monto siempre con centavos (formatCurrency de @/lib/utils omite los
 // decimales cuando son .00) — un recibo de validación debe reflejar el
@@ -95,7 +96,7 @@ export default function ValidarReciboPage() {
                 <Row label="Cliente" value={recibo.cliente} />
                 <Row label="Código" value={recibo.codigoLegado ?? '—'} alt />
                 <Row label="Proyecto" value={recibo.proyecto} />
-                {recibo.lote && <Row label="Lote" value={recibo.lote} alt />}
+                {recibo.lote && <Row label={etiquetaLote(recibo.lote)} value={recibo.lote} alt />}
                 <Row label="Cuota" value={`#${recibo.cuota} — ${recibo.mes}`} />
                 <Row label="Fecha de pago" value={fmtDate(recibo.fecha)} alt />
                 <Row label="Concepto" value={recibo.concepto} />

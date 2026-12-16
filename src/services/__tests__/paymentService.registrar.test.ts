@@ -334,6 +334,22 @@ describe('registrarPagoMensualidad — ReciboLog (QR de validación)', () => {
     expect(result.reciboId).toBe('recibo-new-1');
   });
 
+  it('contrato con 2 lotes: el recibo guarda los dos, no solo el primero', async () => {
+    mocks.prisma.contract.findUnique.mockResolvedValue({
+      ...CONTRACT,
+      lots: [
+        { lot: { manzana: 5, lotNumber: '1' } },
+        { lot: { manzana: 5, lotNumber: '30' } },
+      ],
+    });
+
+    await paymentService.registrarPagoMensualidad(baseInput({ amount: 8000 }));
+
+    expect(mocks.crearReciboLog).toHaveBeenCalledWith(
+      expect.objectContaining({ loteLabel: 'M5 L-1, L-30' }),
+    );
+  });
+
   it('si crearReciboLog devuelve null (falló, no lanzó), el pago igual se completa con reciboId: null', async () => {
     mocks.crearReciboLog.mockResolvedValue(null);
 
